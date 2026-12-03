@@ -1,0 +1,25 @@
+# Dependencies & frontend build
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Rust & Tauri build outputs
+src-tauri/target/
+target/
+src-tauri/gen/schemas/
+*.pdb
+
+# Updater signing keys & local secrets (NEVER commit)
+.tauri-keys/
+*.key
+*.key.pub
+.env
+.env.*
+
+# Logs, archives & OS files
+*.log
+*.rar
+*.zip
+.DS_Store
+Thumbs.db
