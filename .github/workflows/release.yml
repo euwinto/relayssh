@@ -9,11 +9,34 @@ permissions:
   contents: write
 
 jobs:
-  release-windows:
-    runs-on: windows-latest
+  publish-tauri:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            args: --bundles nsis
+            rust_target: ""
+          - platform: ubuntu-22.04
+            args: --bundles deb,appimage
+            rust_target: ""
+          - platform: macos-latest
+            args: --target aarch64-apple-darwin --bundles dmg,app
+            rust_target: aarch64-apple-darwin
+          - platform: macos-latest
+            args: --target x86_64-apple-darwin --bundles dmg,app
+            rust_target: x86_64-apple-darwin
+
+    runs-on: ${{ matrix.platform }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Install Linux dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -22,6 +45,8 @@ jobs:
 
       - name: Setup Rust stable
         uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
 
       - name: Install frontend dependencies
         run: npm ci
@@ -35,7 +60,8 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: "RelaySSH v__VERSION__"
-          releaseBody: "Download the Windows installer (.exe) below, or update automatically inside RelaySSH via Updates."
+          releaseBody: "Download the installer for Windows (.exe), Ubuntu/Linux (.deb / .AppImage), or macOS (.dmg) below, or update automatically inside RelaySSH via Updates."
           releaseDraft: false
           prerelease: false
           includeUpdaterJson: true
+          args: ${{ matrix.args }}
