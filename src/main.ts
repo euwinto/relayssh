@@ -3337,7 +3337,8 @@ function buildSftpPanel(session: SessionState): HTMLElement {
       const nextName = window.prompt("New file or folder name", entry.name)?.trim();
       if (!nextName || nextName === entry.name || nextName.includes("/")) return;
       try {
-        const nextPath = `${sftp.cwd.replace(/\\/$/, "")}/${nextName}`;
+        const parentPath = sftp.cwd.endsWith("/") ? sftp.cwd.slice(0, -1) : sftp.cwd;
+        const nextPath = `${parentPath}/${nextName}`;
         await sftpRenameEntry(session.id, entry.path, nextPath);
         await refreshSftpDir(session, sftp.cwd);
       } catch (err) {
