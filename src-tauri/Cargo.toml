@@ -1,6 +1,6 @@
 [package]
 name = "relayssh"
-version = "0.1.4"
+version = "0.1.6"
 description = "Desktop remote SSH and SFTP workspace built with Rust and Tauri"
 authors = ["RelaySSH"]
 edition = "2021"
