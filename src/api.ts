@@ -319,6 +319,10 @@ export async function sftpRenameEntry(sessionId: string, oldPath: string, newPat
   return invoke<void>("sftp_rename_entry", { sessionId, oldPath, newPath });
 }
 
+export async function sftpLoginAs(sessionId: string, username: string, authType: "password" | "key", password: string | null, privateKeyPath: string | null, passphrase: string | null): Promise<string> {
+  return invoke<string>("sftp_login_as", { sessionId, username, authType, password, privateKeyPath, passphrase });
+}
+
 export async function sftpDownloadFile(
   sessionId: string,
   remotePath: string,

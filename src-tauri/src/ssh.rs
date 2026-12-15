@@ -28,6 +28,9 @@ enum WriterCmd {
 
 struct ActiveSession {
     handle: Arc<client::Handle<SshHandler>>,
+    file_handle: Mutex<Option<Arc<client::Handle<SshHandler>>>>,
+    host: String,
+    port: u16,
     input_tx: mpsc::UnboundedSender<WriterCmd>,
     sftp: Mutex<Option<Arc<SftpSession>>>,
 }
@@ -143,8 +146,8 @@ impl ActiveSession {
             return Ok(Arc::clone(existing));
         }
 
-        let channel = self
-            .handle
+        let active_handle = self.file_handle.lock().await.clone().unwrap_or_else(|| Arc::clone(&self.handle));
+        let channel = active_handle
             .channel_open_session()
             .await
             .map_err(|err| format!("Failed to open SFTP channel: {err}"))?;
@@ -317,6 +320,9 @@ pub async fn connect_ssh(
     let session_id = Uuid::new_v4().to_string();
     let active = Arc::new(ActiveSession {
         handle: Arc::new(handle),
+        file_handle: Mutex::new(None),
+        host: host.clone(),
+        port: req.port,
         input_tx,
         sftp: Mutex::new(None),
     });
@@ -610,6 +616,49 @@ pub async fn sftp_rename_entry(
     let sftp = session.get_sftp().await?;
     sftp.rename(&old_path, &new_path).await
         .map_err(|err| format!("Failed renaming {old_path} to {new_path}: {err}"))
+}
+
+#[tauri::command]
+pub async fn sftp_login_as(
+    manager: State<'_, SshManager>, session_id: String, username: String,
+    auth_type: AuthType, password: Option<String>, private_key_path: Option<String>, passphrase: Option<String>,
+) -> Result<String, String> {
+    let session = get_session(&manager, &session_id)?;
+    let username = username.trim().to_string();
+    if username.is_empty() { return Err("SFTP username is required.".into()); }
+    let check_state = Arc::new(Mutex::new(None));
+    let handler = SshHandler { host: session.host.clone(), port: session.port, check_state: Arc::clone(&check_state) };
+    let config = Arc::new(client::Config { inactivity_timeout: None, keepalive_interval: Some(Duration::from_secs(20)), keepalive_max: 3, nodelay: true, ..Default::default() });
+    let addr = (session.host.as_str(), session.port);
+    let mut handle = tokio::time::timeout(Duration::from_secs(15), client::connect(config, addr, handler)).await
+        .map_err(|_| format!("Connection to {}:{} timed out.", session.host, session.port))?
+        .map_err(|e| format!("SFTP account connection failed: {e}"))?;
+    match auth_type {
+        AuthType::Password => {
+            let auth = handle.authenticate_password(username.clone(), password.unwrap_or_default()).await.map_err(|e| format!("SFTP password authentication error: {e}"))?;
+            if !auth.success() { return Err("SFTP account authentication rejected. Check username and password.".into()); }
+        }
+        AuthType::Key => {
+            let key_path = private_key_path.as_deref().map(str::trim).filter(|s| !s.is_empty()).ok_or("Private key path is required.")?;
+            let expanded = expand_tilde(key_path);
+            let key = load_secret_key(&expanded, passphrase.as_deref().filter(|s| !s.is_empty())).map_err(|e| format!("Failed loading private key: {e}"))?;
+            let hash = handle.best_supported_rsa_hash().await.map_err(|e| format!("Key negotiation failed: {e}"))?.flatten();
+            let auth = handle.authenticate_publickey(username.clone(), PrivateKeyWithHashAlg::new(Arc::new(key), hash)).await.map_err(|e| format!("SFTP key authentication error: {e}"))?;
+            if !auth.success() { return Err("SFTP account public key authentication rejected.".into()); }
+        }
+    }
+    if let Some(state) = check_state.lock().await.as_ref() {
+        if let HostTrustStatus::Mismatch { expected, actual } = &state.status {
+            return Err(format!("HOST_KEY_MISMATCH|expected={expected}|actual={actual}"));
+        }
+    }
+    let handle = Arc::new(handle);
+    let channel = handle.channel_open_session().await.map_err(|e| format!("Failed to open SFTP channel: {e}"))?;
+    channel.request_subsystem(true, "sftp").await.map_err(|e| format!("Server refused SFTP for {username}: {e}"))?;
+    let sftp = Arc::new(SftpSession::new(channel.into_stream()).await.map_err(|e| format!("Failed to initialize SFTP session: {e}"))?);
+    *session.file_handle.lock().await = Some(handle);
+    *session.sftp.lock().await = Some(sftp);
+    Ok(username)
 }
 
 #[tauri::command]

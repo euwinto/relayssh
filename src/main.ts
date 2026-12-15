@@ -41,6 +41,7 @@ import {
   sftpReadTextFile,
   sftpRemoveEntry,
   sftpRenameEntry,
+  sftpLoginAs,
   sftpUploadFile,
   sftpWriteTextFile,
   type AppUpdateHandle,
@@ -3187,6 +3188,36 @@ function buildSftpPanel(session: SessionState): HTMLElement {
     void refreshSftpDir(session, sftp.cwd || ".");
   });
   bar.appendChild(refreshBtn);
+
+  const fileUserBtn = el("button", "btn btn-secondary btn-sm", "SFTP Login As");
+  fileUserBtn.type = "button";
+  fileUserBtn.addEventListener("click", async () => {
+    const username = window.prompt("SFTP account username (the server must allow SSH login)");
+    if (!username?.trim()) return;
+    const useKey = window.confirm("Use an SSH private key? Choose Cancel to use a password.");
+    let password: string | null = null;
+    let privateKeyPath: string | null = null;
+    let passphrase: string | null = null;
+    if (useKey) {
+      privateKeyPath = await pickLocalFile("Select SSH Private Key");
+      if (!privateKeyPath) return;
+      passphrase = window.prompt("Private key passphrase (leave empty if none)");
+      if (passphrase === null) return;
+    } else {
+      password = window.prompt(`SSH password for ${username.trim()}`);
+      if (password === null) return;
+    }
+    try {
+      await sftpLoginAs(session.id, username.trim(), useKey ? "key" : "password", password, privateKeyPath, passphrase);
+      session.sftp.cwd = "";
+      await refreshSftpDir(session, null);
+      announce(`SFTP connected as ${username.trim()}`);
+    } catch (err) {
+      session.sftp.error = parseErrorMessage(err);
+      render();
+    }
+  });
+  bar.appendChild(fileUserBtn);
 
   const mkdirBtn = el("button", "btn btn-secondary btn-sm", "New Folder");
   mkdirBtn.type = "button";
