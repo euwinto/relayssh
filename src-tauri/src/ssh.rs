@@ -164,6 +164,7 @@ impl ActiveSession {
     }
 }
 
+
 fn get_session(
     manager: &SshManager,
     session_id: &str,
@@ -599,6 +600,16 @@ pub async fn sftp_remove_entry(
             .await
             .map_err(|err| format!("Failed removing file {path}: {err}"))
     }
+}
+
+#[tauri::command]
+pub async fn sftp_rename_entry(
+    manager: State<'_, SshManager>, session_id: String, old_path: String, new_path: String,
+) -> Result<(), String> {
+    let session = get_session(&manager, &session_id)?;
+    let sftp = session.get_sftp().await?;
+    sftp.rename(&old_path, &new_path).await
+        .map_err(|err| format!("Failed renaming {old_path} to {new_path}: {err}"))
 }
 
 #[tauri::command]

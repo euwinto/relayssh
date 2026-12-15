@@ -40,6 +40,7 @@ import {
   sftpListDir,
   sftpReadTextFile,
   sftpRemoveEntry,
+  sftpRenameEntry,
   sftpUploadFile,
   sftpWriteTextFile,
   type AppUpdateHandle,
@@ -3330,6 +3331,21 @@ function buildSftpPanel(session: SessionState): HTMLElement {
 
     const actTd = el("td");
     const rowActions = el("div", "row-actions");
+    const renameBtn = el("button", "btn btn-secondary btn-sm", "Rename");
+    renameBtn.type = "button";
+    renameBtn.addEventListener("click", async () => {
+      const nextName = window.prompt("New file or folder name", entry.name)?.trim();
+      if (!nextName || nextName === entry.name || nextName.includes("/")) return;
+      try {
+        const nextPath = `${sftp.cwd.replace(/\\/$/, "")}/${nextName}`;
+        await sftpRenameEntry(session.id, entry.path, nextPath);
+        await refreshSftpDir(session, sftp.cwd);
+      } catch (err) {
+        sftp.error = parseErrorMessage(err);
+        render();
+      }
+    });
+    rowActions.appendChild(renameBtn);
     if (entry.kind === "file") {
       const editFileBtn = el("button", "btn btn-primary btn-sm", "Edit");
       editFileBtn.type = "button";

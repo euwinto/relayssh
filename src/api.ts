@@ -315,6 +315,10 @@ export async function sftpRemoveEntry(
   return invoke<void>("sftp_remove_entry", { sessionId, path, isDir });
 }
 
+export async function sftpRenameEntry(sessionId: string, oldPath: string, newPath: string): Promise<void> {
+  return invoke<void>("sftp_rename_entry", { sessionId, oldPath, newPath });
+}
+
 export async function sftpDownloadFile(
   sessionId: string,
   remotePath: string,

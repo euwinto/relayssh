@@ -9,7 +9,7 @@ use profiles::{
 };
 use ssh::{
     connect_ssh, disconnect_ssh, resize_ssh_pty, send_ssh_input, sftp_create_dir,
-    sftp_download_file, sftp_list_dir, sftp_read_text_file, sftp_remove_entry, sftp_upload_file,
+    sftp_download_file, sftp_list_dir, sftp_read_text_file, sftp_remove_entry, sftp_rename_entry, sftp_upload_file,
     sftp_write_text_file, SshManager,
 };
 use vnc::{close_vnc_bridge, open_vnc_bridge, VncManager};
@@ -43,6 +43,7 @@ pub fn run() {
             sftp_list_dir,
             sftp_create_dir,
             sftp_remove_entry,
+            sftp_rename_entry,
             sftp_download_file,
             sftp_upload_file,
             sftp_read_text_file,
