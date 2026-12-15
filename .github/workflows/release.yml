@@ -40,7 +40,7 @@ jobs:
           DEBIAN_FRONTEND: noninteractive
           NEEDRESTART_MODE: a
         run: |
-          sudo -E apt-get update -o Dir::Etc::sourceparts="-" -o Acquire::http::Timeout=20 -o Acquire::Retries=3
+          sudo -E apt-get update -o Acquire::http::Timeout=20 -o Acquire::Retries=3
           sudo -E apt-get install -y --no-install-recommends -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
 
       - name: Setup Node.js
